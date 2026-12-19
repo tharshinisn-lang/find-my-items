@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { X, PlusCircle, Save, AlertCircle } from 'lucide-react';
+import { X, PlusCircle, Save, AlertCircle, ImagePlus, Trash2 } from 'lucide-react';
 import { ITEM_CATEGORIES } from '../data/categories';
+import { readImageAsDataUrl } from '../utils/imageUpload';
 
 function getTodayIso() {
   return new Date().toISOString().split('T')[0];
@@ -16,6 +17,7 @@ function buildInitialState(initialItem) {
       compartment: initialItem.compartment || '',
       storageDate: initialItem.storageDate || getTodayIso(),
       notes: initialItem.notes || '',
+      image: initialItem.image || '',
     };
   }
 
@@ -27,11 +29,12 @@ function buildInitialState(initialItem) {
     compartment: '',
     storageDate: getTodayIso(),
     notes: '',
+    image: '',
   };
 }
 
 /**
- * Add / Edit Item modal form with clean validation and simple English labels.
+ * Add / Edit Item modal form supporting optional image upload and clean validation.
  */
 export default function ItemFormModal({ isOpen, initialItem, onClose, onSave }) {
   const [form, setForm] = useState(() => buildInitialState(initialItem));
@@ -62,6 +65,18 @@ export default function ItemFormModal({ isOpen, initialItem, onClose, onSave }) 
     if (error) setError('');
   };
 
+  const handleImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      setForm((prev) => ({ ...prev, image: dataUrl }));
+      setError('');
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
 
@@ -88,6 +103,7 @@ export default function ItemFormModal({ isOpen, initialItem, onClose, onSave }) 
       compartment: form.compartment.trim(),
       storageDate: form.storageDate || getTodayIso(),
       notes: form.notes.trim(),
+      image: form.image || '',
       createdAt: initialItem?.createdAt || new Date().toISOString(),
     });
   };
@@ -163,6 +179,51 @@ export default function ItemFormModal({ isOpen, initialItem, onClose, onSave }) 
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="modal-item-image">
+                Item Image (Optional)
+              </label>
+              <div className="image-upload-box">
+                <div className="image-upload-controls">
+                  <label
+                    htmlFor="modal-item-image"
+                    className="btn btn-secondary btn-card-sm"
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <ImagePlus size={16} />
+                    {form.image ? 'Change Image' : 'Upload Image'}
+                  </label>
+                  <input
+                    id="modal-item-image"
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={handleImageUpload}
+                  />
+                  {form.image && (
+                    <button
+                      type="button"
+                      className="btn btn-danger-outline btn-card-sm"
+                      onClick={() => setForm((prev) => ({ ...prev, image: '' }))}
+                    >
+                      <Trash2 size={15} />
+                      Remove
+                    </button>
+                  )}
+                </div>
+
+                {form.image && (
+                  <div className="image-preview-wrap">
+                    <img
+                      src={form.image}
+                      alt="Item preview"
+                      className="image-preview-img"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 

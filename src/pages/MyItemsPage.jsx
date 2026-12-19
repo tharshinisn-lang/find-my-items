@@ -1,36 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Search, X, Plus, LogOut, PackageOpen } from 'lucide-react';
-import BrandLogo from '../components/BrandLogo';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Search, X, Plus, PackageOpen } from 'lucide-react';
+import AppNavbar from '../components/AppNavbar';
 import ItemCard from '../components/ItemCard';
 import ItemFormModal from '../components/ItemFormModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
-import { getCategoryMeta } from '../data/categories';
-import { loadItems, saveItems } from '../utils/storage';
+import { ITEM_CATEGORIES, getCategoryMeta } from '../data/categories';
+import { loadItems, logActivity, saveItems } from '../utils/storage';
 
 /**
- * Page 2: Search & Items Dashboard.
- * Starts completely empty until the user manually adds items.
+ * Page 3 (My Items): View, search, filter, edit, delete, and find saved items.
  */
-export default function DashboardPage({ user, onLogout }) {
+export default function MyItemsPage({ user, onLogout }) {
   const navigate = useNavigate();
   const location = useLocation();
   const searchInputRef = useRef(null);
 
   const [items, setItems] = useState(() => loadItems(user?.email));
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
-
-  useEffect(() => {
-    // Remove any legacy pre-seeded items if an open tab kept old HMR state
-    setItems((prev) => {
-      const cleaned = prev.filter((item) => !String(item?.id || '').startsWith('item-seed-'));
-      return cleaned.length === prev.length ? prev : cleaned;
-    });
-  }, []);
 
   useEffect(() => {
     saveItems(items, user?.email);
@@ -39,15 +31,20 @@ export default function DashboardPage({ user, onLogout }) {
   useEffect(() => {
     if (location.state?.focusSearch) {
       setSearchQuery('');
+      setSelectedCategory('all');
       searchInputRef.current?.focus();
     }
   }, [location.state]);
 
   const filteredItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return items;
 
     return items.filter((item) => {
+      if (selectedCategory !== 'all' && item.category !== selectedCategory) {
+        return false;
+      }
+      if (!query) return true;
+
       const categoryLabel = getCategoryMeta(item.category).label.toLowerCase();
       const searchable = [
         item.name,
@@ -62,12 +59,7 @@ export default function DashboardPage({ user, onLogout }) {
 
       return searchable.includes(query);
     });
-  }, [items, searchQuery]);
-
-  const handleOpenAdd = () => {
-    setEditingItem(null);
-    setIsFormOpen(true);
-  };
+  }, [items, searchQuery, selectedCategory]);
 
   const handleOpenEdit = (item) => {
     setEditingItem(item);
@@ -75,66 +67,61 @@ export default function DashboardPage({ user, onLogout }) {
   };
 
   const handleSaveItem = (savedItem) => {
+    const exists = items.some((item) => item.id === savedItem.id);
     setItems((prev) => {
-      const exists = prev.some((item) => item.id === savedItem.id);
       if (exists) {
         return prev.map((item) => (item.id === savedItem.id ? savedItem : item));
       }
       return [savedItem, ...prev];
+    });
+    logActivity(user?.email, {
+      action: exists ? 'Edited' : 'Added',
+      itemName: savedItem.name,
+      location: savedItem.location,
+      compartment: savedItem.compartment,
+      category: savedItem.category,
     });
     setIsFormOpen(false);
     setEditingItem(null);
   };
 
   const handleConfirmDelete = (id) => {
+    const target = items.find((item) => item.id === id);
     setItems((prev) => prev.filter((item) => item.id !== id));
+    if (target) {
+      logActivity(user?.email, {
+        action: 'Deleted',
+        itemName: target.name,
+        location: target.location,
+        compartment: target.compartment,
+        category: target.category,
+      });
+    }
     setDeleteTarget(null);
   };
 
   const handleFindItem = (item) => {
+    logActivity(user?.email, {
+      action: 'Found',
+      itemName: item.name,
+      location: item.location,
+      compartment: item.compartment,
+      category: item.category,
+    });
     navigate(`/found/${item.id}`, { state: { item } });
   };
 
-  const handleLogoutClick = () => {
-    onLogout();
-    navigate('/login');
-  };
-
-  const userInitial = (user?.name || user?.email || 'U').charAt(0).toUpperCase();
-
   return (
     <div className="dashboard-page">
-      <header className="navbar">
-        <div className="navbar-inner">
-          <BrandLogo />
-
-          <div className="navbar-actions">
-            <div className="user-pill" title={`Logged in as ${user?.email}`}>
-              <span className="user-avatar">{userInitial}</span>
-              <span className="user-pill-email">{user?.email}</span>
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ padding: '9px 16px', fontSize: '0.92rem' }}
-              onClick={handleLogoutClick}
-            >
-              <LogOut size={16} />
-              Logout
-            </button>
-          </div>
-        </div>
-      </header>
+      <AppNavbar user={user} onLogout={onLogout} />
 
       <main className="dashboard-container">
-        {/* Clean Dashboard Header */}
         <section className="dashboard-header-card">
           <div className="dashboard-header-text">
-            <h1>Search &amp; Saved Items</h1>
+            <h1>My Items</h1>
             <p>
-              Add your personal belongings with their storage details, then search
-              anytime to find them quickly.
+              Search, filter, edit, delete, or click FIND ITEM on any of your
+              stored belongings.
             </p>
           </div>
 
@@ -146,8 +133,7 @@ export default function DashboardPage({ user, onLogout }) {
           </div>
         </section>
 
-        {/* Search Section & Add New Item Button */}
-        <section className="search-toolbar-card" aria-label="Search and add items">
+        <section className="search-toolbar-card" aria-label="Search and filter items">
           <div className="search-action-row">
             <div className="search-input-wrap">
               <Search size={20} className="search-input-icon" />
@@ -155,10 +141,10 @@ export default function DashboardPage({ user, onLogout }) {
                 ref={searchInputRef}
                 type="search"
                 className="search-input"
-                placeholder="Search items by name..."
+                placeholder="Search items by name, location, or keyword..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                aria-label="Search items by name"
+                aria-label="Search saved items"
               />
               {searchQuery && (
                 <button
@@ -172,10 +158,39 @@ export default function DashboardPage({ user, onLogout }) {
               )}
             </div>
 
-            <button type="button" className="btn btn-primary" onClick={handleOpenAdd}>
+            <Link to="/add-item" className="btn btn-primary">
               <Plus size={19} />
-              Add New Item
+              Add Items
+            </Link>
+          </div>
+
+          <div className="history-filter-row" role="tablist" aria-label="Filter by category">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedCategory === 'all'}
+              className={`filter-pill-btn ${selectedCategory === 'all' ? 'active' : ''}`}
+              onClick={() => setSelectedCategory('all')}
+            >
+              All ({items.length})
             </button>
+
+            {ITEM_CATEGORIES.map((cat) => {
+              const count = items.filter((item) => item.category === cat.id).length;
+              if (count === 0) return null;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedCategory === cat.id}
+                  className={`filter-pill-btn ${selectedCategory === cat.id ? 'active' : ''}`}
+                  onClick={() => setSelectedCategory(cat.id)}
+                >
+                  {cat.label} ({count})
+                </button>
+              );
+            })}
           </div>
 
           {items.length > 0 && (
@@ -187,20 +202,22 @@ export default function DashboardPage({ user, onLogout }) {
                 {searchQuery.trim() ? ` for "${searchQuery.trim()}"` : ''}
               </span>
 
-              {searchQuery && (
+              {(searchQuery || selectedCategory !== 'all') && (
                 <button
                   type="button"
                   className="link-btn"
-                  onClick={() => setSearchQuery('')}
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('all');
+                  }}
                 >
-                  Clear Search
+                  Reset Filters
                 </button>
               )}
             </div>
           )}
         </section>
 
-        {/* Saved Items Section or Friendly Empty State */}
         {filteredItems.length > 0 ? (
           <section className="items-grid" aria-label="Saved items">
             {filteredItems.map((item) => (
@@ -219,34 +236,34 @@ export default function DashboardPage({ user, onLogout }) {
               <PackageOpen size={32} />
             </div>
             <h2>
-              {items.length === 0
-                ? 'No items saved yet'
-                : 'No matching items found'}
+              {items.length === 0 ? 'No items saved yet' : 'No matching items found'}
             </h2>
             <p>
               {items.length === 0
-                ? 'Your dashboard is empty. Click "Add New Item" to save an item and remember where you stored it.'
-                : `No saved items match "${searchQuery.trim()}". Try another item name or clear your search.`}
+                ? 'Your saved items list is empty. Add your first item to track where it is stored.'
+                : 'Try another search term or clear your active category filter.'}
             </p>
             {items.length === 0 ? (
-              <button type="button" className="btn btn-primary" onClick={handleOpenAdd}>
+              <Link to="/add-item" className="btn btn-primary">
                 <Plus size={18} />
-                Add New Item
-              </button>
+                Add Items
+              </Link>
             ) : (
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                }}
               >
-                Clear Search
+                Clear Search &amp; Filters
               </button>
             )}
           </section>
         )}
       </main>
 
-      {/* Modals */}
       <ItemFormModal
         isOpen={isFormOpen}
         initialItem={editingItem}

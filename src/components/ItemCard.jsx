@@ -2,8 +2,8 @@ import { MapPin, Archive, Calendar, Pencil, Trash2, Search } from 'lucide-react'
 import { getCategoryMeta } from '../data/categories';
 
 /**
- * Clean white item card with subtle blue border, Edit/Delete actions,
- * and a clear FIND ITEM button.
+ * Clean white item card with sky-blue 3D border, optional item photo,
+ * Edit/Delete actions, and FIND ITEM button.
  */
 export default function ItemCard({ item, onEdit, onDelete, onFind }) {
   const category = getCategoryMeta(item.category);
@@ -24,6 +24,10 @@ export default function ItemCard({ item, onEdit, onDelete, onFind }) {
           </span>
         )}
       </div>
+
+      {item.image && (
+        <img src={item.image} alt={item.name} className="item-card-thumb" />
+      )}
 
       <div>
         <h3 className="item-card-title">{item.name}</h3>

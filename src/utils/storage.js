@@ -1,4 +1,5 @@
 const ITEMS_KEY_PREFIX = 'find_my_items_items_v3_';
+const ACTIVITY_KEY_PREFIX = 'find_my_items_activity_v1_';
 const USERS_KEY = 'find_my_items_users_v2';
 const SESSION_KEY = 'find_my_items_session_v2';
 
@@ -23,19 +24,22 @@ function safeParse(raw, fallback) {
   }
 }
 
-function getUserItemsKey(userEmail) {
+function getScopedKey(prefix, userEmail) {
   const normalized = String(userEmail || '').trim().toLowerCase();
-  return `${ITEMS_KEY_PREFIX}${normalized}`;
+  return `${prefix}${normalized}`;
 }
 
 /**
  * Load saved items belonging to the logged-in user.
- * Always starts completely empty for each new user.
+ * Preserves existing user data and starts empty for new users.
  */
 export function loadItems(userEmail) {
   clearLegacyStorage();
   if (!userEmail) return [];
-  const parsed = safeParse(localStorage.getItem(getUserItemsKey(userEmail)), []);
+  const parsed = safeParse(
+    localStorage.getItem(getScopedKey(ITEMS_KEY_PREFIX, userEmail)),
+    []
+  );
   if (!Array.isArray(parsed)) return [];
   return parsed.filter((item) => !String(item?.id || '').startsWith('item-seed-'));
 }
@@ -45,7 +49,7 @@ export function loadItems(userEmail) {
  */
 export function saveItems(items, userEmail) {
   if (!userEmail) return;
-  localStorage.setItem(getUserItemsKey(userEmail), JSON.stringify(items));
+  localStorage.setItem(getScopedKey(ITEMS_KEY_PREFIX, userEmail), JSON.stringify(items));
 }
 
 /**
@@ -64,6 +68,45 @@ export function deleteItemById(id, userEmail) {
   const items = loadItems(userEmail);
   const updated = items.filter((item) => item.id !== id);
   saveItems(updated, userEmail);
+}
+
+/**
+ * Load per-user activity history entries.
+ */
+export function loadActivityHistory(userEmail) {
+  if (!userEmail) return [];
+  const parsed = safeParse(
+    localStorage.getItem(getScopedKey(ACTIVITY_KEY_PREFIX, userEmail)),
+    []
+  );
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+/**
+ * Record an item activity event (Added, Edited, Found, Deleted) for the logged-in user.
+ */
+export function logActivity(userEmail, { action, itemName, location, compartment, category }) {
+  if (!userEmail || !action || !itemName) return;
+  const history = loadActivityHistory(userEmail);
+  const entry = {
+    id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    action,
+    itemName,
+    location: location || '',
+    compartment: compartment || '',
+    category: category || 'other',
+    timestamp: new Date().toISOString(),
+  };
+  const next = [entry, ...history].slice(0, 150);
+  localStorage.setItem(getScopedKey(ACTIVITY_KEY_PREFIX, userEmail), JSON.stringify(next));
+}
+
+/**
+ * Clear activity history for the logged-in user.
+ */
+export function clearActivityHistory(userEmail) {
+  if (!userEmail) return;
+  localStorage.removeItem(getScopedKey(ACTIVITY_KEY_PREFIX, userEmail));
 }
 
 function getUsers() {

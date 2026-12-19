@@ -65,7 +65,7 @@ export default function LoginPage({ onAuthSuccess }) {
         return;
       }
       onAuthSuccess(result.user);
-      navigate('/dashboard');
+      navigate('/');
       return;
     }
 
@@ -88,7 +88,7 @@ export default function LoginPage({ onAuthSuccess }) {
         return;
       }
       onAuthSuccess(result.user);
-      navigate('/dashboard');
+      navigate('/');
       return;
     }
 

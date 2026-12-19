@@ -16,7 +16,7 @@ import {
 import ConfettiCanvas from '../components/ConfettiCanvas';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
 import { getCategoryMeta } from '../data/categories';
-import { deleteItemById, getItemById } from '../utils/storage';
+import { deleteItemById, getItemById, logActivity } from '../utils/storage';
 
 /**
  * Page 3: Grand Item Found Success Page.
@@ -51,10 +51,10 @@ export default function ItemFoundSuccessPage({ user }) {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate('/my-items')}
           >
             <ArrowLeft size={18} />
-            BACK TO DASHBOARD
+            BACK TO MY ITEMS
           </button>
         </section>
       </main>
@@ -66,8 +66,15 @@ export default function ItemFoundSuccessPage({ user }) {
 
   const handleConfirmDelete = (targetId) => {
     deleteItemById(targetId, user?.email);
+    logActivity(user?.email, {
+      action: 'Deleted',
+      itemName: item.name,
+      location: item.location,
+      compartment: item.compartment,
+      category: item.category,
+    });
     setShowDeleteModal(false);
-    navigate('/dashboard');
+    navigate('/my-items');
   };
 
   return (
@@ -100,6 +107,14 @@ export default function ItemFoundSuccessPage({ user }) {
               {category.label}
             </span>
           </div>
+
+          {item.image && (
+            <img
+              src={item.image}
+              alt={item.name}
+              className="success-item-thumb"
+            />
+          )}
 
           <h2 className="success-item-title">{item.name}</h2>
 
@@ -166,16 +181,16 @@ export default function ItemFoundSuccessPage({ user }) {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate('/')}
           >
             <ArrowLeft size={17} />
-            BACK TO DASHBOARD
+            BACK TO HOME
           </button>
 
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => navigate('/dashboard', { state: { focusSearch: true } })}
+            onClick={() => navigate('/my-items', { state: { focusSearch: true } })}
           >
             <Search size={17} />
             FIND ANOTHER ITEM
