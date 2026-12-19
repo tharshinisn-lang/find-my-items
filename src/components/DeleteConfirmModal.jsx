@@ -29,7 +29,7 @@ export default function DeleteConfirmModal({ item, onCancel, onConfirm }) {
       <div className="modal-card" style={{ maxWidth: 430 }}>
         <div className="modal-header">
           <h2 id="delete-modal-title">
-            <AlertTriangle size={20} color="#38BDF8" />
+            <AlertTriangle size={20} color="#dc2626" />
             Delete Item?
           </h2>
           <button
@@ -43,7 +43,7 @@ export default function DeleteConfirmModal({ item, onCancel, onConfirm }) {
         </div>
 
         <div className="modal-body">
-          <p style={{ color: 'var(--text-light-grey)' }}>
+          <p style={{ color: 'var(--text-muted)' }}>
             Are you sure you want to delete <strong>{item.name}</strong>? This cannot be undone.
           </p>
         </div>

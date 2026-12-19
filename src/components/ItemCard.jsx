@@ -32,7 +32,7 @@ export default function ItemCard({ item, onEdit, onDelete, onFind }) {
 
       <div className="item-location-box">
         <div className="item-location-row">
-          <MapPin size={16} color="#38BDF8" />
+          <MapPin size={16} color="#0284C7" />
           <span>{item.location}</span>
         </div>
         {item.compartment && (

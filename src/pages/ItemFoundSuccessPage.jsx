@@ -143,7 +143,7 @@ export default function ItemFoundSuccessPage({ user }) {
 
           <div className="success-extra-info">
             <div className="success-info-row">
-              <AlignLeft size={16} color="#38BDF8" style={{ marginTop: 3, flexShrink: 0 }} />
+              <AlignLeft size={16} color="#0284C7" style={{ marginTop: 3, flexShrink: 0 }} />
               <span>
                 <strong>Item Description:</strong>{' '}
                 {item.description || 'No description provided.'}
@@ -152,7 +152,7 @@ export default function ItemFoundSuccessPage({ user }) {
 
             {item.notes && (
               <div className="success-info-row">
-                <FileText size={16} color="#38BDF8" style={{ marginTop: 3, flexShrink: 0 }} />
+                <FileText size={16} color="#0284C7" style={{ marginTop: 3, flexShrink: 0 }} />
                 <span>
                   <strong>Additional Notes:</strong> {item.notes}
                 </span>

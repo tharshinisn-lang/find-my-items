@@ -106,9 +106,9 @@ export default function ItemFormModal({ isOpen, initialItem, onClose, onSave }) 
         <div className="modal-header">
           <h2 id="item-modal-title">
             {isEditing ? (
-              <Save size={21} color="#38BDF8" />
+              <Save size={21} color="#0284C7" />
             ) : (
-              <PlusCircle size={21} color="#38BDF8" />
+              <PlusCircle size={21} color="#0284C7" />
             )}
             {isEditing ? 'Edit Item' : 'Add New Item'}
           </h2>

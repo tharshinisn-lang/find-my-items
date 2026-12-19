@@ -3,10 +3,10 @@ import { useEffect, useRef } from 'react';
 const SUCCESS_CONFETTI_COLORS = [
   '#38BDF8',
   '#7DD3FC',
-  '#BAE6FD',
-  '#E0F2FE',
-  '#FFFFFF',
   '#0EA5E9',
+  '#0284C7',
+  '#0369A1',
+  '#BAE6FD',
 ];
 
 function createParticles(width, height, count = 150) {
