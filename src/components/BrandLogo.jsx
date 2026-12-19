@@ -8,7 +8,7 @@ export default function BrandLogo({ size = 'md', showSubtitle = true }) {
     <div className="brand-logo">
       <div className={`brand-logo-mark ${isLarge ? 'brand-logo-mark--lg' : ''}`}>
         <img
-          src="/logo.png"
+          src={`${import.meta.env.BASE_URL}logo.png`}
           alt="FIND MY ITEMS logo"
           className={`brand-logo-img ${isLarge ? 'brand-logo-img--lg' : ''}`}
         />
