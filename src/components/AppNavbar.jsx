@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Home,
@@ -21,8 +21,8 @@ const NAV_ITEMS = [
 ];
 
 /**
- * Main navigation bar containing the 5 primary FIND MY ITEMS pages,
- * logged-in user Email ID, and Logout button.
+ * Sticky compact top navigation bar containing the 5 primary routes,
+ * authenticated user email indicator, Logout button, and responsive mobile drawer.
  */
 export default function AppNavbar({ user, onLogout }) {
   const navigate = useNavigate();
@@ -30,9 +30,18 @@ export default function AppNavbar({ user, onLogout }) {
 
   const userInitial = (user?.name || user?.email || 'U').charAt(0).toUpperCase();
 
-  const handleLogoutClick = () => {
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [menuOpen]);
+
+  const handleLogoutClick = async () => {
     setMenuOpen(false);
-    onLogout();
+    await onLogout();
     navigate('/login');
   };
 
@@ -43,6 +52,7 @@ export default function AppNavbar({ user, onLogout }) {
           to="/"
           className="navbar-brand-link"
           onClick={() => setMenuOpen(false)}
+          title="Go to Find My Items Home"
         >
           <BrandLogo showSubtitle={false} />
         </NavLink>
@@ -59,7 +69,7 @@ export default function AppNavbar({ user, onLogout }) {
                   `app-nav-link ${isActive ? 'active' : ''}`
                 }
               >
-                <Icon size={15} />
+                <Icon size={16} aria-hidden="true" />
                 <span>{item.label}</span>
               </NavLink>
             );
@@ -67,8 +77,10 @@ export default function AppNavbar({ user, onLogout }) {
         </nav>
 
         <div className="navbar-actions">
-          <div className="user-pill" title={`Logged in as ${user?.email}`}>
-            <span className="user-avatar">{userInitial}</span>
+          <div className="user-pill" title={`Signed in as ${user?.email || 'User'}`}>
+            <span className="user-avatar" aria-hidden="true">
+              {userInitial}
+            </span>
             <span className="user-pill-email">{user?.email}</span>
           </div>
 
@@ -76,19 +88,20 @@ export default function AppNavbar({ user, onLogout }) {
             type="button"
             className="btn btn-secondary btn-nav-sm"
             onClick={handleLogoutClick}
+            title="Sign out of your account"
           >
-            <LogOut size={15} />
-            Logout
+            <LogOut size={15} aria-hidden="true" />
+            <span>Logout</span>
           </button>
 
           <button
             type="button"
             className="mobile-menu-btn"
             onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={menuOpen}
           >
-            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            {menuOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
         </div>
       </div>
@@ -108,7 +121,7 @@ export default function AppNavbar({ user, onLogout }) {
                     `mobile-nav-link ${isActive ? 'active' : ''}`
                   }
                 >
-                  <Icon size={17} />
+                  <Icon size={17} aria-hidden="true" />
                   <span>{item.label}</span>
                 </NavLink>
               );
@@ -116,9 +129,13 @@ export default function AppNavbar({ user, onLogout }) {
           </nav>
 
           <div className="mobile-nav-footer">
-            <div className="user-pill" style={{ width: 'fit-content' }}>
-              <span className="user-avatar">{userInitial}</span>
-              <span style={{ fontSize: '0.88rem' }}>{user?.email}</span>
+            <div className="user-pill" style={{ width: 'fit-content', maxWidth: '100%' }}>
+              <span className="user-avatar" aria-hidden="true">
+                {userInitial}
+              </span>
+              <span className="user-pill-email" style={{ maxWidth: '240px' }}>
+                {user?.email}
+              </span>
             </div>
             <button
               type="button"
@@ -126,8 +143,8 @@ export default function AppNavbar({ user, onLogout }) {
               style={{ width: '100%' }}
               onClick={handleLogoutClick}
             >
-              <LogOut size={16} />
-              Logout
+              <LogOut size={16} aria-hidden="true" />
+              <span>Logout</span>
             </button>
           </div>
         </div>

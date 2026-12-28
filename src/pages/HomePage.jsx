@@ -7,11 +7,17 @@ import {
   PlusCircle,
   Search,
   PackageOpen,
+  X,
+  ArrowRight,
 } from 'lucide-react';
 import AppNavbar from '../components/AppNavbar';
+import PageHeader from '../components/PageHeader';
+import StatCard from '../components/StatCard';
+import EmptyState from '../components/EmptyState';
 import ItemCard from '../components/ItemCard';
 import ItemFormModal from '../components/ItemFormModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
+import { getCategoryMeta } from '../data/categories';
 import {
   loadActivityHistory,
   loadItems,
@@ -20,12 +26,13 @@ import {
 } from '../utils/storage';
 
 /**
- * Page 1 (Home): Main dashboard with an overview of all saved items,
- * storage location counts, activity count, and quick actions.
+ * Page 2 (Home Dashboard): Proportional SaaS overview with canvas welcome header,
+ * live quick search, three balanced KPI cards, recent items grid, and guided empty state.
  */
 export default function HomePage({ user, onLogout }) {
   const navigate = useNavigate();
   const [items, setItems] = useState(() => loadItems(user?.email));
+  const [quickQuery, setQuickQuery] = useState('');
   const [editingItem, setEditingItem] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -40,6 +47,41 @@ export default function HomePage({ user, onLogout }) {
     );
     return unique.size;
   }, [items]);
+
+  const trimmedQuery = quickQuery.trim().toLowerCase();
+
+  const displayedItems = useMemo(() => {
+    if (!trimmedQuery) {
+      return items.slice(0, 6);
+    }
+
+    return items.filter((item) => {
+      const categoryLabel = getCategoryMeta(item.category).label.toLowerCase();
+      const searchable = [
+        item.name,
+        categoryLabel,
+        item.description,
+        item.location,
+        item.compartment,
+        item.notes,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return searchable.includes(trimmedQuery);
+    });
+  }, [items, trimmedQuery]);
+
+  const firstName = user?.name?.trim()?.split(/\s+/)[0] || '';
+
+  const handleQuickSearchSubmit = (event) => {
+    event.preventDefault();
+    navigate('/my-items', {
+      state: {
+        initialQuery: quickQuery.trim(),
+        focusSearch: true,
+      },
+    });
+  };
 
   const handleSaveEdit = (savedItem) => {
     const updated = items.map((item) =>
@@ -90,82 +132,110 @@ export default function HomePage({ user, onLogout }) {
       <AppNavbar user={user} onLogout={onLogout} />
 
       <main className="dashboard-container">
-        <section className="dashboard-header-card">
-          <div className="dashboard-header-text">
-            <h1>Welcome to FIND MY ITEMS</h1>
-            <p>
-              Get a complete overview of your saved belongings, storage spots,
-              and recent changes.
-            </p>
-          </div>
+        <PageHeader
+          eyebrow="Personal Storage Workspace"
+          title={firstName ? `Welcome back, ${firstName}` : 'Welcome to FIND MY ITEMS'}
+          description="Track where your keys, documents, electronics, and personal belongings are stored so you can locate them immediately."
+          actions={
+            <>
+              <Link to="/add-item" className="btn btn-primary">
+                <PlusCircle size={17} aria-hidden="true" />
+                <span>Add Item</span>
+              </Link>
+              <Link to="/my-items" className="btn btn-secondary">
+                <Search size={16} aria-hidden="true" />
+                <span>Search My Items</span>
+              </Link>
+            </>
+          }
+        />
 
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <Link to="/add-item" className="btn btn-primary">
-              <PlusCircle size={18} />
-              Add Items
-            </Link>
-            <Link to="/my-items" className="btn btn-secondary">
-              <Search size={18} />
-              Search My Items
-            </Link>
-          </div>
-        </section>
-
-        {/* Overview Stats */}
-        <section className="overview-stats-grid" aria-label="Items overview">
-          <div className="overview-stat-card">
-            <span className="overview-stat-icon">
-              <Package size={24} />
-            </span>
-            <div>
-              <span className="overview-stat-value">{items.length}</span>
-              <span className="overview-stat-label">Total Saved Items</span>
-            </div>
-          </div>
-
-          <Link
+        {/* Balanced 3-Column Statistics */}
+        <section className="overview-stats-grid" aria-label="Storage overview statistics">
+          <StatCard
+            icon={Package}
+            value={items.length}
+            label="Total Saved Items"
+            helperText="View and filter all saved belongings"
+            to="/my-items"
+          />
+          <StatCard
+            icon={MapPin}
+            value={uniqueLocationsCount}
+            label="Storage Locations"
+            helperText="Rooms, cupboards, and drawers tracked"
             to="/locations"
-            className="overview-stat-card"
-            style={{ textDecoration: 'none' }}
-          >
-            <span className="overview-stat-icon">
-              <MapPin size={24} />
-            </span>
-            <div>
-              <span className="overview-stat-value">{uniqueLocationsCount}</span>
-              <span className="overview-stat-label">Storage Locations</span>
-            </div>
-          </Link>
-
-          <Link
+          />
+          <StatCard
+            icon={History}
+            value={activityCount}
+            label="Activity Records"
+            helperText="Added, edited, found, and deleted events"
             to="/activity"
-            className="overview-stat-card"
-            style={{ textDecoration: 'none' }}
-          >
-            <span className="overview-stat-icon">
-              <History size={24} />
-            </span>
-            <div>
-              <span className="overview-stat-value">{activityCount}</span>
-              <span className="overview-stat-label">Activity Records</span>
-            </div>
-          </Link>
+          />
         </section>
 
-        {/* Overview of Items */}
+        {/* Prominent Dashboard Search */}
+        <section className="dashboard-search-section" aria-label="Quick item search">
+          <form className="quick-search-form" onSubmit={handleQuickSearchSubmit}>
+            <div className="quick-search-input-wrap">
+              <Search size={18} className="search-input-icon" aria-hidden="true" />
+              <input
+                type="search"
+                className="search-input"
+                placeholder="Search saved items by name, category, room, cupboard, or notes..."
+                value={quickQuery}
+                onChange={(e) => setQuickQuery(e.target.value)}
+                aria-label="Search saved items"
+              />
+              {quickQuery && (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  onClick={() => setQuickQuery('')}
+                  aria-label="Clear search"
+                  title="Clear search"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+            <button type="submit" className="btn btn-sky-soft">
+              <span>Full Search</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          </form>
+        </section>
+
+        {/* Recent Items or Filtered Dashboard Results */}
         <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="section-header-row">
-            <h2>All Items Overview</h2>
+            <div>
+              <h2>
+                {trimmedQuery
+                  ? `Search Results (${displayedItems.length})`
+                  : 'Recent Items'}
+              </h2>
+              <p className="section-header-subtitle">
+                {trimmedQuery
+                  ? `Showing saved items matching "${quickQuery.trim()}".`
+                  : items.length > 0
+                    ? 'Your most recently stored belongings and exact locations.'
+                    : 'Get started by saving your first item and its storage spot.'}
+              </p>
+            </div>
+
             {items.length > 0 && (
               <Link to="/my-items" className="link-btn">
-                View &amp; Search All ({items.length}) →
+                <span>View all items ({items.length})</span>
+                <ArrowRight size={14} aria-hidden="true" />
               </Link>
             )}
           </div>
 
-          {items.length > 0 ? (
+          {displayedItems.length > 0 ? (
             <div className="items-grid">
-              {items.map((item) => (
+              {displayedItems.map((item) => (
                 <ItemCard
                   key={item.id}
                   item={item}
@@ -175,21 +245,57 @@ export default function HomePage({ user, onLogout }) {
                 />
               ))}
             </div>
+          ) : trimmedQuery ? (
+            <EmptyState
+              icon={Search}
+              title={`No items matching "${quickQuery.trim()}"`}
+              description="Try checking the spelling, searching by room or cupboard name, or clearing your search."
+              action={
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setQuickQuery('')}
+                >
+                  Clear Search
+                </button>
+              }
+            />
           ) : (
-            <section className="empty-state">
-              <div className="empty-state-icon">
-                <PackageOpen size={32} />
+            <EmptyState
+              icon={PackageOpen}
+              title="Your personal inventory is ready"
+              description="Follow three simple steps to keep every important item easy to find whenever you need it."
+              action={
+                <Link to="/add-item" className="btn btn-primary">
+                  <PlusCircle size={17} aria-hidden="true" />
+                  <span>Add Your First Item</span>
+                </Link>
+              }
+            >
+              <div className="onboarding-steps-grid" aria-label="How it works">
+                <div className="onboarding-step-box">
+                  <span className="onboarding-step-num">Step 1</span>
+                  <span className="onboarding-step-title">Add an Item</span>
+                  <span className="onboarding-step-desc">
+                    Enter the item name, category, and an optional photo.
+                  </span>
+                </div>
+                <div className="onboarding-step-box">
+                  <span className="onboarding-step-num">Step 2</span>
+                  <span className="onboarding-step-title">Save Its Location</span>
+                  <span className="onboarding-step-desc">
+                    Record the room, cupboard, shelf, or drawer details.
+                  </span>
+                </div>
+                <div className="onboarding-step-box">
+                  <span className="onboarding-step-num">Step 3</span>
+                  <span className="onboarding-step-title">Search Anytime</span>
+                  <span className="onboarding-step-desc">
+                    Find where anything is stored in seconds from any page.
+                  </span>
+                </div>
               </div>
-              <h2>No items saved yet</h2>
-              <p>
-                Your dashboard is empty. Open Add Items to save your first
-                belonging with its name, photo, category, and storage location.
-              </p>
-              <Link to="/add-item" className="btn btn-primary">
-                <PlusCircle size={18} />
-                Add Your First Item
-              </Link>
-            </section>
+            </EmptyState>
           )}
         </section>
       </main>

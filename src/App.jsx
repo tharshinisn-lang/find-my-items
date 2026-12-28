@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import AddItemPage from './pages/AddItemPage';
@@ -7,7 +7,11 @@ import StorageLocationsPage from './pages/StorageLocationsPage';
 import ActivityHistoryPage from './pages/ActivityHistoryPage';
 import LoginPage from './pages/LoginPage';
 import ItemFoundSuccessPage from './pages/ItemFoundSuccessPage';
-import { getCurrentSession, logoutUser } from './utils/storage';
+import BrandLogo from './components/BrandLogo';
+import {
+  logoutFromFirebase,
+  subscribeToAuthState,
+} from './utils/firebaseAuth';
 
 function ProtectedRoute({ user, children }) {
   if (!user) {
@@ -17,18 +21,40 @@ function ProtectedRoute({ user, children }) {
 }
 
 /**
- * Root application router:
- * - Unauthenticated users land on /login.
- * - Authenticated users access the 5 main pages (Home, Add Items, My Items,
- *   Storage Locations, Activity History) plus the Item Found Success page.
+ * Root application router backed by Firebase Authentication:
+ * - Unauthenticated users land on /login and cannot access protected pages.
+ * - Authenticated users access Home, Add Items, My Items, Storage Locations,
+ *   Activity History, and Item Found Success.
  */
 export default function App() {
-  const [user, setUser] = useState(() => getCurrentSession());
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
-  const handleLogout = () => {
-    logoutUser();
+  useEffect(() => {
+    const unsubscribe = subscribeToAuthState((firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleLogout = async () => {
+    await logoutFromFirebase();
     setUser(null);
   };
+
+  if (authLoading) {
+    return (
+      <main className="login-page">
+        <section className="login-card" style={{ alignItems: 'center', textAlign: 'center' }}>
+          <BrandLogo size="lg" />
+          <p style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+            Checking your Firebase session...
+          </p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -49,7 +75,7 @@ export default function App() {
           element={
             <ProtectedRoute user={user}>
               <HomePage
-                key={`home-${user?.email}`}
+                key={`home-${user?.uid}`}
                 user={user}
                 onLogout={handleLogout}
               />
@@ -62,7 +88,7 @@ export default function App() {
           element={
             <ProtectedRoute user={user}>
               <AddItemPage
-                key={`add-${user?.email}`}
+                key={`add-${user?.uid}`}
                 user={user}
                 onLogout={handleLogout}
               />
@@ -75,7 +101,7 @@ export default function App() {
           element={
             <ProtectedRoute user={user}>
               <MyItemsPage
-                key={`items-${user?.email}`}
+                key={`items-${user?.uid}`}
                 user={user}
                 onLogout={handleLogout}
               />
@@ -88,7 +114,7 @@ export default function App() {
           element={
             <ProtectedRoute user={user}>
               <StorageLocationsPage
-                key={`loc-${user?.email}`}
+                key={`loc-${user?.uid}`}
                 user={user}
                 onLogout={handleLogout}
               />
@@ -101,7 +127,7 @@ export default function App() {
           element={
             <ProtectedRoute user={user}>
               <ActivityHistoryPage
-                key={`act-${user?.email}`}
+                key={`act-${user?.uid}`}
                 user={user}
                 onLogout={handleLogout}
               />

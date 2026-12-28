@@ -19,9 +19,8 @@ import { getCategoryMeta } from '../data/categories';
 import { deleteItemById, getItemById, logActivity } from '../utils/storage';
 
 /**
- * Page 3: Grand Item Found Success Page.
- * Displays sky-blue & white confetti, glowing 3D success emblem, dynamic item details,
- * and BACK TO DASHBOARD, FIND ANOTHER ITEM, and confirmed DELETE ITEM actions.
+ * Item Found Success Page: Clean celebration view displaying item location,
+ * optional details, Back to Home, Find Another Item, and confirmed Delete Item actions.
  */
 export default function ItemFoundSuccessPage({ user }) {
   const { id } = useParams();
@@ -30,7 +29,6 @@ export default function ItemFoundSuccessPage({ user }) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const item = useMemo(() => {
-    // Prefer up-to-date storage entry if present, falling back to route state
     if (id) {
       const stored = getItemById(id, user?.email);
       if (stored) return stored;
@@ -45,16 +43,16 @@ export default function ItemFoundSuccessPage({ user }) {
         <section className="success-card">
           <h2>Item Not Found</h2>
           <p className="success-subtext">
-            We could not find this item in your saved list. Please return to your
-            dashboard to view or search your items.
+            We could not find this item in your saved list. Return to My Items to
+            search your stored belongings.
           </p>
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => navigate('/my-items')}
           >
-            <ArrowLeft size={18} />
-            BACK TO MY ITEMS
+            <ArrowLeft size={16} />
+            Back to My Items
           </button>
         </section>
       </main>
@@ -85,10 +83,10 @@ export default function ItemFoundSuccessPage({ user }) {
       <section className="success-card">
         <div className="success-icon-wrap">
           <div className="success-icon-circle" aria-hidden="true">
-            <CheckCircle2 size={56} strokeWidth={2.2} />
+            <CheckCircle2 size={44} strokeWidth={2.1} />
           </div>
           <span className="success-sparkle-badge" aria-hidden="true">
-            <Sparkles size={18} />
+            <Sparkles size={15} />
           </span>
         </div>
 
@@ -103,7 +101,7 @@ export default function ItemFoundSuccessPage({ user }) {
         <div className="success-item-showcase">
           <div className="success-item-top">
             <span className="item-category-badge">
-              <CategoryIcon size={15} />
+              <CategoryIcon size={14} />
               {category.label}
             </span>
           </div>
@@ -121,7 +119,7 @@ export default function ItemFoundSuccessPage({ user }) {
           <div className="success-details-grid">
             <div className="success-detail-box">
               <span className="success-detail-label">
-                <Tag size={14} />
+                <Tag size={13} />
                 Item Category
               </span>
               <span className="success-detail-value">{category.label}</span>
@@ -129,7 +127,7 @@ export default function ItemFoundSuccessPage({ user }) {
 
             <div className="success-detail-box">
               <span className="success-detail-label">
-                <Calendar size={14} />
+                <Calendar size={13} />
                 Date Stored
               </span>
               <span className="success-detail-value">
@@ -139,7 +137,7 @@ export default function ItemFoundSuccessPage({ user }) {
 
             <div className="success-detail-box">
               <span className="success-detail-label">
-                <MapPin size={14} />
+                <MapPin size={13} />
                 Original Storage Location
               </span>
               <span className="success-detail-value">{item.location}</span>
@@ -147,7 +145,7 @@ export default function ItemFoundSuccessPage({ user }) {
 
             <div className="success-detail-box">
               <span className="success-detail-label">
-                <Archive size={14} />
+                <Archive size={13} />
                 Locker / Cupboard / Drawer
               </span>
               <span className="success-detail-value">
@@ -158,7 +156,7 @@ export default function ItemFoundSuccessPage({ user }) {
 
           <div className="success-extra-info">
             <div className="success-info-row">
-              <AlignLeft size={16} color="#0284C7" style={{ marginTop: 3, flexShrink: 0 }} />
+              <AlignLeft size={15} color="#0284C7" style={{ marginTop: 3, flexShrink: 0 }} />
               <span>
                 <strong>Item Description:</strong>{' '}
                 {item.description || 'No description provided.'}
@@ -167,7 +165,7 @@ export default function ItemFoundSuccessPage({ user }) {
 
             {item.notes && (
               <div className="success-info-row">
-                <FileText size={16} color="#0284C7" style={{ marginTop: 3, flexShrink: 0 }} />
+                <FileText size={15} color="#0284C7" style={{ marginTop: 3, flexShrink: 0 }} />
                 <span>
                   <strong>Additional Notes:</strong> {item.notes}
                 </span>
@@ -176,15 +174,14 @@ export default function ItemFoundSuccessPage({ user }) {
           </div>
         </div>
 
-        {/* Action Buttons */}
         <div className="success-actions">
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => navigate('/')}
           >
-            <ArrowLeft size={17} />
-            BACK TO HOME
+            <ArrowLeft size={16} />
+            Back to Home
           </button>
 
           <button
@@ -192,8 +189,8 @@ export default function ItemFoundSuccessPage({ user }) {
             className="btn btn-secondary"
             onClick={() => navigate('/my-items', { state: { focusSearch: true } })}
           >
-            <Search size={17} />
-            FIND ANOTHER ITEM
+            <Search size={16} />
+            Find Another Item
           </button>
 
           <button
@@ -201,8 +198,8 @@ export default function ItemFoundSuccessPage({ user }) {
             className="btn btn-danger-outline"
             onClick={() => setShowDeleteModal(true)}
           >
-            <Trash2 size={17} />
-            DELETE ITEM
+            <Trash2 size={16} />
+            Delete Item
           </button>
         </div>
       </section>

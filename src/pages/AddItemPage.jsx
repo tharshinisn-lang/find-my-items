@@ -1,15 +1,19 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  PlusCircle,
   Save,
   ImagePlus,
   Trash2,
   AlertCircle,
   CheckCircle2,
   Package,
+  ArrowLeft,
+  Eye,
+  Lightbulb,
 } from 'lucide-react';
 import AppNavbar from '../components/AppNavbar';
+import PageHeader from '../components/PageHeader';
+import ItemCard from '../components/ItemCard';
 import { ITEM_CATEGORIES } from '../data/categories';
 import { readImageAsDataUrl } from '../utils/imageUpload';
 import { loadItems, logActivity, saveItems } from '../utils/storage';
@@ -32,8 +36,8 @@ function createEmptyForm() {
 }
 
 /**
- * Page 2 (Add Items): Dedicated form to add new belongings with name,
- * optional image upload/URL, category, storage location, compartment, date, and notes.
+ * Page 3 (Add Items): Proportional 12-column form layout (8 cols form + 4 cols live preview
+ * & tips) so users clearly understand how saved items and locations appear later.
  */
 export default function AddItemPage({ user, onLogout }) {
   const navigate = useNavigate();
@@ -113,244 +117,314 @@ export default function AddItemPage({ user, onLogout }) {
     setImageUrlInput('');
   };
 
+  const previewItem = useMemo(
+    () => ({
+      id: 'preview',
+      name: form.name.trim() || 'Item name preview',
+      category: form.category || 'keys',
+      description: form.description.trim(),
+      location: form.location.trim() || 'Storage location preview',
+      compartment: form.compartment.trim(),
+      storageDate: form.storageDate || getTodayIso(),
+      notes: form.notes.trim(),
+      image: form.image || '',
+    }),
+    [form]
+  );
+
   return (
     <div className="dashboard-page">
       <AppNavbar user={user} onLogout={onLogout} />
 
       <main className="dashboard-container">
-        <section className="dashboard-header-card">
-          <div className="dashboard-header-text">
-            <h1>Add New Item</h1>
-            <p>
-              Save your item&apos;s name, optional photo, category, and exact
-              storage location so you can find it anytime.
-            </p>
-          </div>
+        <PageHeader
+          eyebrow="Inventory Entry"
+          title="Add New Item"
+          description="Save an item with its category, optional photo, and exact storage spot."
+          actions={
+            <Link to="/my-items" className="btn btn-secondary">
+              <Package size={16} aria-hidden="true" />
+              <span>View My Items</span>
+            </Link>
+          }
+        />
 
-          <Link to="/my-items" className="btn btn-secondary">
-            <Package size={17} />
-            Go to My Items
-          </Link>
-        </section>
+        <div className="grid-12">
+          <section className="add-item-card col-span-8">
+            <form className="login-form" onSubmit={handleSubmit} noValidate>
+              {error && (
+                <div className="form-error" role="alert">
+                  <AlertCircle size={17} style={{ flexShrink: 0 }} aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
 
-        <section className="add-item-card">
-          <form className="login-form" onSubmit={handleSubmit} noValidate>
-            {error && (
-              <div className="form-error" role="alert">
-                <AlertCircle size={17} />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {savedItemName && (
-              <div
-                className="form-success-msg"
-                role="status"
-                style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <CheckCircle2 size={18} color="#0284C7" />
-                  <strong>{savedItemName}</strong> saved successfully!
-                </span>
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => navigate('/my-items')}
+              {savedItemName && (
+                <div
+                  className="form-success-msg"
+                  role="status"
+                  style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}
                 >
-                  View in My Items →
-                </button>
-              </div>
-            )}
-
-            <div className="form-grid-2">
-              <div className="form-group">
-                <label className="form-label" htmlFor="add-name">
-                  Item Name <span className="required-star">*</span>
-                </label>
-                <input
-                  id="add-name"
-                  type="text"
-                  className="form-input"
-                  placeholder="Enter item name"
-                  value={form.name}
-                  onChange={handleChange('name')}
-                  autoFocus
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="add-category">
-                  Item Category <span className="required-star">*</span>
-                </label>
-                <select
-                  id="add-category"
-                  className="form-select"
-                  value={form.category}
-                  onChange={handleChange('category')}
-                >
-                  {ITEM_CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="add-image-file">
-                Item Image (Optional)
-              </label>
-              <div className="image-upload-box">
-                <div className="image-upload-controls">
-                  <label
-                    htmlFor="add-image-file"
-                    className="btn btn-secondary btn-card-sm"
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <ImagePlus size={16} />
-                    {form.image ? 'Change Image' : 'Upload Photo'}
-                  </label>
-                  <input
-                    id="add-image-file"
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    onChange={handleFileUpload}
-                  />
-
-                  <div style={{ display: 'flex', gap: 8, flex: 1, minWidth: 220 }}>
-                    <input
-                      type="url"
-                      className="form-input"
-                      style={{ padding: '8px 12px', fontSize: '0.9rem' }}
-                      placeholder="Or paste image URL..."
-                      value={imageUrlInput}
-                      onChange={(e) => setImageUrlInput(e.target.value)}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <CheckCircle2
+                      size={17}
+                      color="#0284C7"
+                      style={{ flexShrink: 0 }}
+                      aria-hidden="true"
                     />
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-card-sm"
-                      onClick={handleApplyImageUrl}
+                    <span>
+                      <strong>{savedItemName}</strong> saved successfully.
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => navigate('/my-items')}
+                  >
+                    Open My Items →
+                  </button>
+                </div>
+              )}
+
+              {/* Section 1: Item Information */}
+              <div className="form-section">
+                <div className="form-section-header">
+                  <h2 className="form-section-title">1. Item Information</h2>
+                  <p className="form-section-desc">
+                    Required fields are marked with <span className="required-star">*</span>.
+                  </p>
+                </div>
+
+                <div className="form-grid-2">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="add-name">
+                      Item Name <span className="required-star">*</span>
+                    </label>
+                    <input
+                      id="add-name"
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g., Spare Car Keys, Passport"
+                      value={form.name}
+                      onChange={handleChange('name')}
+                      autoFocus
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="add-category">
+                      Item Category <span className="required-star">*</span>
+                    </label>
+                    <select
+                      id="add-category"
+                      className="form-select"
+                      value={form.category}
+                      onChange={handleChange('category')}
                     >
-                      Use URL
-                    </button>
+                      {ITEM_CATEGORIES.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="form-grid-2">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="add-description">
+                      Item Description
+                    </label>
+                    <input
+                      id="add-description"
+                      type="text"
+                      className="form-input"
+                      placeholder="Color, brand, or brief note (optional)"
+                      value={form.description}
+                      onChange={handleChange('description')}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="add-date">
+                      Date Stored
+                    </label>
+                    <input
+                      id="add-date"
+                      type="date"
+                      className="form-input"
+                      value={form.storageDate}
+                      onChange={handleChange('storageDate')}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 2: Item Photo */}
+              <div className="form-section">
+                <div className="form-section-header">
+                  <h2 className="form-section-title">2. Item Photo (Optional)</h2>
+                  <p className="form-section-desc">
+                    Upload an image from your device or paste an image link.
+                  </p>
+                </div>
+
+                <div className="image-upload-box">
+                  <div className="image-upload-controls">
+                    <label
+                      htmlFor="add-image-file"
+                      className="btn btn-secondary btn-card-sm"
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <ImagePlus size={15} aria-hidden="true" />
+                      <span>{form.image ? 'Change Photo' : 'Upload Photo'}</span>
+                    </label>
+                    <input
+                      id="add-image-file"
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={handleFileUpload}
+                    />
+
+                    <div className="image-url-row">
+                      <input
+                        type="url"
+                        className="form-input"
+                        style={{ minHeight: 36, padding: '6px 11px', fontSize: '0.86rem' }}
+                        placeholder="Or paste image URL..."
+                        value={imageUrlInput}
+                        onChange={(e) => setImageUrlInput(e.target.value)}
+                        aria-label="Paste image URL"
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-card-sm"
+                        onClick={handleApplyImageUrl}
+                      >
+                        Use URL
+                      </button>
+                    </div>
+
+                    {form.image && (
+                      <button
+                        type="button"
+                        className="btn btn-danger-outline btn-card-sm"
+                        onClick={() => {
+                          setForm((prev) => ({ ...prev, image: '' }));
+                          setImageUrlInput('');
+                        }}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                        <span>Remove</span>
+                      </button>
+                    )}
                   </div>
 
                   {form.image && (
-                    <button
-                      type="button"
-                      className="btn btn-danger-outline btn-card-sm"
-                      onClick={() => {
-                        setForm((prev) => ({ ...prev, image: '' }));
-                        setImageUrlInput('');
-                      }}
-                    >
-                      <Trash2 size={15} />
-                      Remove
-                    </button>
+                    <div className="image-preview-wrap">
+                      <img
+                        src={form.image}
+                        alt="Uploaded item preview"
+                        className="image-preview-img"
+                      />
+                      <span className="form-hint">
+                        Photo attached and ready to save with this item.
+                      </span>
+                    </div>
                   )}
                 </div>
+              </div>
 
-                {form.image && (
-                  <div className="image-preview-wrap">
-                    <img
-                      src={form.image}
-                      alt="Uploaded item preview"
-                      className="image-preview-img"
+              {/* Section 3: Storage Location & Notes */}
+              <div className="form-section">
+                <div className="form-section-header">
+                  <h2 className="form-section-title">3. Storage Location &amp; Notes</h2>
+                  <p className="form-section-desc">
+                    Describe the room or place clearly so anyone can locate it fast.
+                  </p>
+                </div>
+
+                <div className="form-grid-2">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="add-location">
+                      Storage Location <span className="required-star">*</span>
+                    </label>
+                    <input
+                      id="add-location"
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g., Bedroom Wardrobe, Study Desk"
+                      value={form.location}
+                      onChange={handleChange('location')}
                     />
-                    <span style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                      Image ready to save with your item.
-                    </span>
                   </div>
-                )}
-              </div>
-            </div>
 
-            <div className="form-grid-2">
-              <div className="form-group">
-                <label className="form-label" htmlFor="add-location">
-                  Storage Location <span className="required-star">*</span>
-                </label>
-                <input
-                  id="add-location"
-                  type="text"
-                  className="form-input"
-                  placeholder="Enter storage location"
-                  value={form.location}
-                  onChange={handleChange('location')}
-                />
-              </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="add-compartment">
+                      Locker / Cupboard / Drawer Details
+                    </label>
+                    <input
+                      id="add-compartment"
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g., Top shelf, Blue folder (optional)"
+                      value={form.compartment}
+                      onChange={handleChange('compartment')}
+                    />
+                  </div>
+                </div>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="add-compartment">
-                  Locker / Cupboard / Drawer Details
-                </label>
-                <input
-                  id="add-compartment"
-                  type="text"
-                  className="form-input"
-                  placeholder="Enter locker, cupboard, or drawer (optional)"
-                  value={form.compartment}
-                  onChange={handleChange('compartment')}
-                />
-              </div>
-            </div>
-
-            <div className="form-grid-2">
-              <div className="form-group">
-                <label className="form-label" htmlFor="add-description">
-                  Item Description
-                </label>
-                <input
-                  id="add-description"
-                  type="text"
-                  className="form-input"
-                  placeholder="Short description (optional)"
-                  value={form.description}
-                  onChange={handleChange('description')}
-                />
+                <div className="form-group">
+                  <label className="form-label" htmlFor="add-notes">
+                    Additional Notes
+                  </label>
+                  <textarea
+                    id="add-notes"
+                    className="form-textarea"
+                    placeholder="Any extra reminder for later (optional)"
+                    value={form.notes}
+                    onChange={handleChange('notes')}
+                  />
+                </div>
               </div>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="add-date">
-                  Date Stored
-                </label>
-                <input
-                  id="add-date"
-                  type="date"
-                  className="form-input"
-                  value={form.storageDate}
-                  onChange={handleChange('storageDate')}
-                />
+              <div className="form-actions-bar">
+                <button type="submit" className="btn btn-primary">
+                  <Save size={16} aria-hidden="true" />
+                  <span>Save Item</span>
+                </button>
+                <Link to="/" className="btn btn-secondary">
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  <span>Back to Home</span>
+                </Link>
               </div>
+            </form>
+          </section>
+
+          {/* Right Live Preview & Quick Tips Column */}
+          <aside className="add-preview-aside col-span-4" aria-label="Live item preview">
+            <div className="aside-card">
+              <div className="aside-card-title">
+                <Eye size={16} color="#0284C7" aria-hidden="true" />
+                <span>Live Card Preview</span>
+              </div>
+              <ItemCard item={previewItem} previewOnly />
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="add-notes">
-                Additional Notes
-              </label>
-              <textarea
-                id="add-notes"
-                className="form-textarea"
-                placeholder="Any extra reminder (optional)"
-                value={form.notes}
-                onChange={handleChange('notes')}
-              />
+            <div className="aside-card">
+              <div className="aside-card-title">
+                <Lightbulb size={16} color="#0284C7" aria-hidden="true" />
+                <span>Tips for Fast Retrieval</span>
+              </div>
+              <ul className="tips-list">
+                <li>Use consistent room names (e.g., Bedroom, Study Room) to group items neatly in Storage Locations.</li>
+                <li>Add cupboard or drawer details when storing small items inside larger furniture.</li>
+                <li>Optional notes and photos help distinguish similar keys, chargers, or folders.</li>
+              </ul>
             </div>
-
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', paddingTop: 4 }}>
-              <button type="submit" className="btn btn-primary">
-                <Save size={18} />
-                Save Item
-              </button>
-              <Link to="/" className="btn btn-secondary">
-                <PlusCircle size={17} />
-                Back to Home
-              </Link>
-            </div>
-          </form>
-        </section>
+          </aside>
+        </div>
       </main>
     </div>
   );

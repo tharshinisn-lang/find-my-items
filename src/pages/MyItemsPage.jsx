@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, X, Plus, PackageOpen } from 'lucide-react';
+import { Search, X, PlusCircle, PackageOpen } from 'lucide-react';
 import AppNavbar from '../components/AppNavbar';
+import PageHeader from '../components/PageHeader';
+import EmptyState from '../components/EmptyState';
 import ItemCard from '../components/ItemCard';
 import ItemFormModal from '../components/ItemFormModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
@@ -9,7 +11,7 @@ import { ITEM_CATEGORIES, getCategoryMeta } from '../data/categories';
 import { loadItems, logActivity, saveItems } from '../utils/storage';
 
 /**
- * Page 3 (My Items): View, search, filter, edit, delete, and find saved items.
+ * Page 4 (My Items): Search, filter by category, edit, delete, and locate saved items.
  */
 export default function MyItemsPage({ user, onLogout }) {
   const navigate = useNavigate();
@@ -17,7 +19,9 @@ export default function MyItemsPage({ user, onLogout }) {
   const searchInputRef = useRef(null);
 
   const [items, setItems] = useState(() => loadItems(user?.email));
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(
+    () => location.state?.initialQuery || ''
+  );
   const [selectedCategory, setSelectedCategory] = useState('all');
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -29,9 +33,15 @@ export default function MyItemsPage({ user, onLogout }) {
   }, [items, user?.email]);
 
   useEffect(() => {
-    if (location.state?.focusSearch) {
-      setSearchQuery('');
+    if (typeof location.state?.initialQuery === 'string') {
+      setSearchQuery(location.state.initialQuery);
       setSelectedCategory('all');
+    }
+    if (location.state?.focusSearch) {
+      if (typeof location.state?.initialQuery !== 'string') {
+        setSearchQuery('');
+        setSelectedCategory('all');
+      }
       searchInputRef.current?.focus();
     }
   }, [location.state]);
@@ -116,32 +126,32 @@ export default function MyItemsPage({ user, onLogout }) {
       <AppNavbar user={user} onLogout={onLogout} />
 
       <main className="dashboard-container">
-        <section className="dashboard-header-card">
-          <div className="dashboard-header-text">
-            <h1>My Items</h1>
-            <p>
-              Search, filter, edit, delete, or click FIND ITEM on any of your
-              stored belongings.
-            </p>
-          </div>
-
-          <div className="dashboard-count-pill">
-            <span className="dashboard-count-value">{items.length}</span>
-            <span className="dashboard-count-label">
-              {items.length === 1 ? 'Saved Item' : 'Saved Items'}
+        <PageHeader
+          eyebrow="Saved Inventory"
+          title="My Items"
+          description="Search, filter by category, update details, or click Find Item to confirm retrieval."
+          badge={
+            <span className="count-pill">
+              {items.length} {items.length === 1 ? 'Item' : 'Items'}
             </span>
-          </div>
-        </section>
+          }
+          actions={
+            <Link to="/add-item" className="btn btn-primary">
+              <PlusCircle size={17} aria-hidden="true" />
+              <span>Add Item</span>
+            </Link>
+          }
+        />
 
         <section className="search-toolbar-card" aria-label="Search and filter items">
           <div className="search-action-row">
             <div className="search-input-wrap">
-              <Search size={20} className="search-input-icon" />
+              <Search size={18} className="search-input-icon" aria-hidden="true" />
               <input
                 ref={searchInputRef}
                 type="search"
                 className="search-input"
-                placeholder="Search items by name, location, or keyword..."
+                placeholder="Search items by name, room, cupboard, notes, or keyword..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Search saved items"
@@ -152,16 +162,12 @@ export default function MyItemsPage({ user, onLogout }) {
                   className="search-clear-btn"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
+                  title="Clear search"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               )}
             </div>
-
-            <Link to="/add-item" className="btn btn-primary">
-              <Plus size={19} />
-              Add Items
-            </Link>
           </div>
 
           <div className="history-filter-row" role="tablist" aria-label="Filter by category">
@@ -194,7 +200,7 @@ export default function MyItemsPage({ user, onLogout }) {
           </div>
 
           {items.length > 0 && (
-            <div className="results-meta-row">
+            <div className="results-meta-row" aria-live="polite">
               <span>
                 Showing <strong>{filteredItems.length}</strong> of{' '}
                 <strong>{items.length}</strong>{' '}
@@ -231,36 +237,34 @@ export default function MyItemsPage({ user, onLogout }) {
             ))}
           </section>
         ) : (
-          <section className="empty-state">
-            <div className="empty-state-icon">
-              <PackageOpen size={32} />
-            </div>
-            <h2>
-              {items.length === 0 ? 'No items saved yet' : 'No matching items found'}
-            </h2>
-            <p>
-              {items.length === 0
-                ? 'Your saved items list is empty. Add your first item to track where it is stored.'
-                : 'Try another search term or clear your active category filter.'}
-            </p>
-            {items.length === 0 ? (
-              <Link to="/add-item" className="btn btn-primary">
-                <Plus size={18} />
-                Add Items
-              </Link>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedCategory('all');
-                }}
-              >
-                Clear Search &amp; Filters
-              </button>
-            )}
-          </section>
+          <EmptyState
+            icon={PackageOpen}
+            title={items.length === 0 ? 'No items saved yet' : 'No matching items found'}
+            description={
+              items.length === 0
+                ? 'Your saved items list is empty. Add your first item to start tracking where it is stored.'
+                : 'Try another search keyword or clear your active category filter.'
+            }
+            action={
+              items.length === 0 ? (
+                <Link to="/add-item" className="btn btn-primary">
+                  <PlusCircle size={17} aria-hidden="true" />
+                  <span>Add Your First Item</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('all');
+                  }}
+                >
+                  Clear Search &amp; Filters
+                </button>
+              )
+            }
+          />
         )}
       </main>
 
