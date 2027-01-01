@@ -2,13 +2,13 @@ import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 
 const firebaseConfig = {
-  apiKey: 'AIzaSyBaPYwZ7QbdgYjFDlUJzPyMizhM9ppcIWw',
-  authDomain: 'find--my--items.firebaseapp.com',
-  projectId: 'find--my--items',
-  storageBucket: 'find--my--items.firebasestorage.app',
-  messagingSenderId: '615706338756',
-  appId: '1:615706338756:web:779c6085c35c1671113091',
-  measurementId: 'G-PTLZGXP6TJ',
+  apiKey: 'AIzaSyDVJNSXgjDDRWbd9CrjoP2BSkHVQjXEjOI',
+  authDomain: 'find-my-items-65254.firebaseapp.com',
+  projectId: 'find-my-items-65254',
+  storageBucket: 'find-my-items-65254.firebasestorage.app',
+  messagingSenderId: '412804090665',
+  appId: '1:412804090665:web:9ca9d560b740b9fd43c538',
+  measurementId: 'G-6NGP5KN7XR',
 };
 
 const app = initializeApp(firebaseConfig);

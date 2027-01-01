@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import AddItemPage from './pages/AddItemPage';
@@ -7,26 +7,56 @@ import StorageLocationsPage from './pages/StorageLocationsPage';
 import ActivityHistoryPage from './pages/ActivityHistoryPage';
 import LoginPage from './pages/LoginPage';
 import ItemFoundSuccessPage from './pages/ItemFoundSuccessPage';
+import BrandLogo from './components/BrandLogo';
+import {
+  logoutFromFirebase,
+  subscribeToAuthState,
+} from './utils/firebaseAuth';
 
-const DEFAULT_UI_USER = {
-  uid: 'ui-workspace',
-  email: 'user@findmyitems.app',
-  name: '',
-};
+function ProtectedRoute({ user, children }) {
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
 
 /**
- * Root application router in UI-only mode:
- * - Opens directly on the Home dashboard without a blocking login screen.
- * - Preserves all 5 main pages, Item Found Success, and Logout/Login UI preview.
+ * Root application router backed by Firebase Authentication:
+ * - Unauthenticated users land on /login and cannot access protected pages.
+ * - Authenticated users access Home, Add Items, My Items, Storage Locations,
+ *   Activity History, and Item Found Success.
  */
 export default function App() {
-  const [user, setUser] = useState(DEFAULT_UI_USER);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
-  const handleLogout = () => {
+  useEffect(() => {
+    const unsubscribe = subscribeToAuthState((firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleLogout = async () => {
+    await logoutFromFirebase();
     setUser(null);
   };
 
-  const activeUser = user || DEFAULT_UI_USER;
+  if (authLoading) {
+    return (
+      <main className="login-page">
+        <div className="login-shell">
+          <section className="login-card" style={{ alignItems: 'center', textAlign: 'center' }}>
+            <BrandLogo size="lg" />
+            <p style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+              Checking your Firebase session...
+            </p>
+          </section>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -45,65 +75,82 @@ export default function App() {
         <Route
           path="/"
           element={
-            <HomePage
-              key={`home-${activeUser.uid}`}
-              user={activeUser}
-              onLogout={handleLogout}
-            />
+            <ProtectedRoute user={user}>
+              <HomePage
+                key={`home-${user?.uid}`}
+                user={user}
+                onLogout={handleLogout}
+              />
+            </ProtectedRoute>
           }
         />
 
         <Route
           path="/add-item"
           element={
-            <AddItemPage
-              key={`add-${activeUser.uid}`}
-              user={activeUser}
-              onLogout={handleLogout}
-            />
+            <ProtectedRoute user={user}>
+              <AddItemPage
+                key={`add-${user?.uid}`}
+                user={user}
+                onLogout={handleLogout}
+              />
+            </ProtectedRoute>
           }
         />
 
         <Route
           path="/my-items"
           element={
-            <MyItemsPage
-              key={`items-${activeUser.uid}`}
-              user={activeUser}
-              onLogout={handleLogout}
-            />
+            <ProtectedRoute user={user}>
+              <MyItemsPage
+                key={`items-${user?.uid}`}
+                user={user}
+                onLogout={handleLogout}
+              />
+            </ProtectedRoute>
           }
         />
 
         <Route
           path="/locations"
           element={
-            <StorageLocationsPage
-              key={`loc-${activeUser.uid}`}
-              user={activeUser}
-              onLogout={handleLogout}
-            />
+            <ProtectedRoute user={user}>
+              <StorageLocationsPage
+                key={`loc-${user?.uid}`}
+                user={user}
+                onLogout={handleLogout}
+              />
+            </ProtectedRoute>
           }
         />
 
         <Route
           path="/activity"
           element={
-            <ActivityHistoryPage
-              key={`act-${activeUser.uid}`}
-              user={activeUser}
-              onLogout={handleLogout}
-            />
+            <ProtectedRoute user={user}>
+              <ActivityHistoryPage
+                key={`act-${user?.uid}`}
+                user={user}
+                onLogout={handleLogout}
+              />
+            </ProtectedRoute>
           }
         />
 
         <Route
           path="/found/:id"
-          element={<ItemFoundSuccessPage user={activeUser} />}
+          element={
+            <ProtectedRoute user={user}>
+              <ItemFoundSuccessPage user={user} />
+            </ProtectedRoute>
+          }
         />
 
         <Route path="/dashboard" element={<Navigate to="/" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="*"
+          element={<Navigate to={user ? '/' : '/login'} replace />}
+        />
       </Routes>
     </BrowserRouter>
   );
