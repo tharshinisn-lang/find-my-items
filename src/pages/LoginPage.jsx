@@ -16,12 +16,6 @@ import {
   MapPin,
 } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
-import {
-  loginWithFirebase,
-  loginWithGoogle,
-  sendFirebasePasswordReset,
-  signupWithFirebase,
-} from '../utils/firebaseAuth';
 
 const MODES = {
   LOGIN: 'login',
@@ -30,8 +24,8 @@ const MODES = {
 };
 
 /**
- * Page 1 (Login): Portfolio-grade minimal SaaS authentication page
- * preserving Firebase Email/Password, Sign Up, Password Reset, and Google Sign-In.
+ * Page 1 (Login): UI-only authentication view allowing instant access
+ * back into the workspace after Logout without external Firebase domain blocking.
  */
 export default function LoginPage({ onAuthSuccess }) {
   const navigate = useNavigate();
@@ -41,7 +35,6 @@ export default function LoginPage({ onAuthSuccess }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -53,10 +46,18 @@ export default function LoginPage({ onAuthSuccess }) {
     setConfirmPassword('');
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    if (isSubmitting) return;
+  const enterWorkspace = (targetEmail, targetName = '') => {
+    const resolvedEmail = targetEmail?.trim() || 'user@findmyitems.app';
+    onAuthSuccess({
+      uid: 'ui-workspace',
+      email: resolvedEmail,
+      name: targetName.trim(),
+    });
+    navigate('/');
+  };
 
+  const handleSubmit = (event) => {
+    event.preventDefault();
     setError('');
     setSuccessMsg('');
 
@@ -70,18 +71,7 @@ export default function LoginPage({ onAuthSuccess }) {
         setError('Please enter your password.');
         return;
       }
-
-      setIsSubmitting(true);
-      const result = await loginWithFirebase(email, password);
-      setIsSubmitting(false);
-
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-
-      onAuthSuccess(result.user);
-      navigate('/');
+      enterWorkspace(email);
       return;
     }
 
@@ -98,33 +88,13 @@ export default function LoginPage({ onAuthSuccess }) {
         setError('Passwords do not match.');
         return;
       }
-
-      setIsSubmitting(true);
-      const result = await signupWithFirebase({ name, email, password });
-      setIsSubmitting(false);
-
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-
-      onAuthSuccess(result.user);
-      navigate('/');
+      enterWorkspace(email, name);
       return;
     }
 
     if (mode === MODES.FORGOT) {
-      setIsSubmitting(true);
-      const result = await sendFirebasePasswordReset(email);
-      setIsSubmitting(false);
-
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-
       setSuccessMsg(
-        'Password reset email sent. Check your inbox (and spam folder), then log in with your new password.'
+        'Reset preview complete. Enter any password below to return to the dashboard.'
       );
       setMode(MODES.LOGIN);
       setPassword('');
@@ -132,22 +102,10 @@ export default function LoginPage({ onAuthSuccess }) {
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    if (isSubmitting) return;
+  const handleContinueUi = () => {
     setError('');
     setSuccessMsg('');
-    setIsSubmitting(true);
-
-    const result = await loginWithGoogle();
-    setIsSubmitting(false);
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-
-    onAuthSuccess(result.user);
-    navigate('/');
+    enterWorkspace(email || 'user@findmyitems.app', name);
   };
 
   const heading = {
@@ -223,7 +181,6 @@ export default function LoginPage({ onAuthSuccess }) {
                     placeholder="Enter your full name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    disabled={isSubmitting}
                     autoComplete="name"
                   />
                 </div>
@@ -243,7 +200,6 @@ export default function LoginPage({ onAuthSuccess }) {
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  disabled={isSubmitting}
                   autoComplete="email"
                 />
               </div>
@@ -267,7 +223,6 @@ export default function LoginPage({ onAuthSuccess }) {
                     }
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    disabled={isSubmitting}
                     autoComplete={
                       mode === MODES.SIGNUP ? 'new-password' : 'current-password'
                     }
@@ -299,7 +254,6 @@ export default function LoginPage({ onAuthSuccess }) {
                     placeholder="Re-enter your password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    disabled={isSubmitting}
                     autoComplete="new-password"
                   />
                 </div>
@@ -312,37 +266,29 @@ export default function LoginPage({ onAuthSuccess }) {
                   type="button"
                   className="link-btn"
                   onClick={() => switchMode(MODES.FORGOT)}
-                  disabled={isSubmitting}
                 >
                   Forgot Password?
                 </button>
               </div>
             )}
 
-            <button
-              type="submit"
-              className="btn btn-primary"
-              style={{ width: '100%' }}
-              disabled={isSubmitting}
-            >
+            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
               {mode === MODES.LOGIN && (
                 <>
                   <LogIn size={17} aria-hidden="true" />
-                  <span>{isSubmitting ? 'Signing in...' : 'Sign In'}</span>
+                  <span>Sign In</span>
                 </>
               )}
               {mode === MODES.SIGNUP && (
                 <>
                   <UserPlus size={17} aria-hidden="true" />
-                  <span>{isSubmitting ? 'Creating account...' : 'Create Account'}</span>
+                  <span>Create Account</span>
                 </>
               )}
               {mode === MODES.FORGOT && (
                 <>
                   <KeyRound size={17} aria-hidden="true" />
-                  <span>
-                    {isSubmitting ? 'Sending reset email...' : 'Send Reset Email'}
-                  </span>
+                  <span>Send Reset Email</span>
                 </>
               )}
             </button>
@@ -357,28 +303,9 @@ export default function LoginPage({ onAuthSuccess }) {
               <button
                 type="button"
                 className="btn btn-secondary btn-google"
-                onClick={handleGoogleSignIn}
-                disabled={isSubmitting}
+                onClick={handleContinueUi}
               >
-                <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                  />
-                </svg>
-                <span>{isSubmitting ? 'Please wait...' : 'Continue with Google'}</span>
+                <span>Continue to Dashboard</span>
               </button>
             </>
           )}
@@ -391,7 +318,6 @@ export default function LoginPage({ onAuthSuccess }) {
                   type="button"
                   className="link-btn"
                   onClick={() => switchMode(MODES.SIGNUP)}
-                  disabled={isSubmitting}
                 >
                   Create an account
                 </button>
@@ -403,7 +329,6 @@ export default function LoginPage({ onAuthSuccess }) {
                   type="button"
                   className="link-btn"
                   onClick={() => switchMode(MODES.LOGIN)}
-                  disabled={isSubmitting}
                 >
                   Sign in
                 </button>
@@ -412,14 +337,14 @@ export default function LoginPage({ onAuthSuccess }) {
           </div>
         </section>
 
-        <div className="login-trust-row" aria-label="Application security highlights">
+        <div className="login-trust-row" aria-label="Application highlights">
           <span className="login-trust-item">
             <ShieldCheck size={14} color="#0284C7" aria-hidden="true" />
-            Firebase Auth Protected
+            Instant UI Workspace
           </span>
           <span className="login-trust-item">
             <MapPin size={14} color="#0284C7" aria-hidden="true" />
-            Private Per-User Storage
+            Local Storage Enabled
           </span>
         </div>
       </div>
