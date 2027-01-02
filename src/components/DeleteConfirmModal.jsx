@@ -1,20 +1,40 @@
-import { useEffect } from 'react';
-import { AlertTriangle, MapPin, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, AlertTriangle, MapPin, Trash2, X } from 'lucide-react';
 
 /**
  * Confirmation dialog before permanently removing a saved item.
  */
 export default function DeleteConfirmModal({ item, onCancel, onConfirm }) {
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setIsDeleting(false);
+    setError('');
+  }, [item]);
+
   useEffect(() => {
     if (!item) return undefined;
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onCancel();
+      if (event.key === 'Escape' && !isDeleting) onCancel();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [item, onCancel]);
+  }, [item, onCancel, isDeleting]);
 
   if (!item) return null;
+
+  const handleConfirmClick = async () => {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    setError('');
+    try {
+      await onConfirm(item.id);
+    } catch (err) {
+      setError(err?.message || 'Could not delete item.');
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <div
@@ -23,7 +43,7 @@ export default function DeleteConfirmModal({ item, onCancel, onConfirm }) {
       aria-modal="true"
       aria-labelledby="delete-modal-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
+        if (e.target === e.currentTarget && !isDeleting) onCancel();
       }}
     >
       <div className="modal-card" style={{ maxWidth: 440 }}>
@@ -36,6 +56,7 @@ export default function DeleteConfirmModal({ item, onCancel, onConfirm }) {
             type="button"
             className="modal-close-btn"
             onClick={onCancel}
+            disabled={isDeleting}
             aria-label="Close modal"
           >
             <X size={17} />
@@ -43,6 +64,13 @@ export default function DeleteConfirmModal({ item, onCancel, onConfirm }) {
         </div>
 
         <div className="modal-body">
+          {error && (
+            <div className="form-error" role="alert">
+              <AlertCircle size={17} style={{ flexShrink: 0 }} />
+              <span>{error}</span>
+            </div>
+          )}
+
           <p style={{ color: 'var(--text-muted)', fontSize: '0.93rem' }}>
             Are you sure you want to permanently remove this saved item? This action
             cannot be undone.
@@ -71,16 +99,22 @@ export default function DeleteConfirmModal({ item, onCancel, onConfirm }) {
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onCancel}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onCancel}
+            disabled={isDeleting}
+          >
             Cancel
           </button>
           <button
             type="button"
             className="btn btn-danger"
-            onClick={() => onConfirm(item.id)}
+            onClick={handleConfirmClick}
+            disabled={isDeleting}
           >
             <Trash2 size={15} />
-            Delete Item
+            <span>{isDeleting ? 'Deleting...' : 'Delete Item'}</span>
           </button>
         </div>
       </div>

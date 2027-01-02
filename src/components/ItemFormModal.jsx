@@ -39,11 +39,13 @@ function buildInitialState(initialItem) {
 export default function ItemFormModal({ isOpen, initialItem, onClose, onSave }) {
   const [form, setForm] = useState(() => buildInitialState(initialItem));
   const [error, setError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setForm(buildInitialState(initialItem));
       setError('');
+      setIsSaving(false);
     }
   }, [isOpen, initialItem]);
 
@@ -77,8 +79,9 @@ export default function ItemFormModal({ isOpen, initialItem, onClose, onSave }) 
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSaving) return;
 
     if (!form.name.trim()) {
       setError('Please enter an Item Name.');
@@ -93,19 +96,27 @@ export default function ItemFormModal({ isOpen, initialItem, onClose, onSave }) 
       return;
     }
 
-    onSave({
-      ...initialItem,
-      id: initialItem?.id || `item-${Date.now()}`,
-      name: form.name.trim(),
-      category: form.category,
-      description: form.description.trim(),
-      location: form.location.trim(),
-      compartment: form.compartment.trim(),
-      storageDate: form.storageDate || getTodayIso(),
-      notes: form.notes.trim(),
-      image: form.image || '',
-      createdAt: initialItem?.createdAt || new Date().toISOString(),
-    });
+    setIsSaving(true);
+    setError('');
+    try {
+      await onSave({
+        ...initialItem,
+        id: initialItem?.id || '',
+        name: form.name.trim(),
+        category: form.category,
+        description: form.description.trim(),
+        location: form.location.trim(),
+        compartment: form.compartment.trim(),
+        storageDate: form.storageDate || getTodayIso(),
+        notes: form.notes.trim(),
+        image: form.image || '',
+        createdAt: initialItem?.createdAt || new Date().toISOString(),
+      });
+    } catch (err) {
+      setError(err?.message || 'Could not save item changes.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -299,12 +310,17 @@ export default function ItemFormModal({ isOpen, initialItem, onClose, onSave }) 
           </div>
 
           <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onClose}
+              disabled={isSaving}
+            >
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-primary" disabled={isSaving}>
               <Save size={17} />
-              {isEditing ? 'Save Changes' : 'Save Item'}
+              {isSaving ? 'Saving...' : isEditing ? 'Save Changes' : 'Save Item'}
             </button>
           </div>
         </form>

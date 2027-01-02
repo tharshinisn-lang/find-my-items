@@ -1,3 +1,5 @@
+import logoImg from '../assets/logo.png';
+
 /**
  * Custom FIND MY ITEMS logo image and wordmark.
  */
@@ -8,7 +10,7 @@ export default function BrandLogo({ size = 'md', showSubtitle = true }) {
     <div className="brand-logo">
       <div className={`brand-logo-mark ${isLarge ? 'brand-logo-mark--lg' : ''}`}>
         <img
-          src={`${import.meta.env.BASE_URL}logo.png`}
+          src={logoImg}
           alt="FIND MY ITEMS logo"
           className={`brand-logo-img ${isLarge ? 'brand-logo-img--lg' : ''}`}
         />

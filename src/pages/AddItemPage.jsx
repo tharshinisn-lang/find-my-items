@@ -11,12 +11,16 @@ import {
   Eye,
   Lightbulb,
 } from 'lucide-react';
-import AppNavbar from '../components/AppNavbar';
+import AppLayout from '../components/AppLayout';
 import PageHeader from '../components/PageHeader';
 import ItemCard from '../components/ItemCard';
 import { ITEM_CATEGORIES } from '../data/categories';
 import { readImageAsDataUrl } from '../utils/imageUpload';
-import { loadItems, logActivity, saveItems } from '../utils/storage';
+import {
+  createUserItem,
+  getFriendlyFirestoreError,
+  logUserActivity,
+} from '../utils/firestoreService';
 
 function getTodayIso() {
   return new Date().toISOString().split('T')[0];
@@ -36,13 +40,14 @@ function createEmptyForm() {
 }
 
 /**
- * Page 3 (Add Items): Proportional 12-column form layout (8 cols form + 4 cols live preview
- * & tips) so users clearly understand how saved items and locations appear later.
+ * Page 3 (Add Items): Saves new belongings directly to Cloud Firestore under users/{uid}/items
+ * with live card preview and retrieval tips.
  */
 export default function AddItemPage({ user, onLogout }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(() => createEmptyForm());
   const [imageUrlInput, setImageUrlInput] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [savedItemName, setSavedItemName] = useState('');
 
@@ -68,12 +73,17 @@ export default function AddItemPage({ user, onLogout }) {
   const handleApplyImageUrl = () => {
     const trimmed = imageUrlInput.trim();
     if (!trimmed) return;
+    if (!/^https?:\/\/.+/i.test(trimmed)) {
+      setError('Image URL must start with http:// or https://.');
+      return;
+    }
     setForm((prev) => ({ ...prev, image: trimmed }));
     setError('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSaving) return;
     setError('');
 
     if (!form.name.trim()) {
@@ -89,32 +99,35 @@ export default function AddItemPage({ user, onLogout }) {
       return;
     }
 
-    const newItem = {
-      id: `item-${Date.now()}`,
-      name: form.name.trim(),
-      category: form.category,
-      description: form.description.trim(),
-      location: form.location.trim(),
-      compartment: form.compartment.trim(),
-      storageDate: form.storageDate || getTodayIso(),
-      notes: form.notes.trim(),
-      image: form.image || '',
-      createdAt: new Date().toISOString(),
-    };
+    setIsSaving(true);
+    try {
+      const created = await createUserItem(user?.uid, {
+        name: form.name.trim(),
+        category: form.category,
+        description: form.description.trim(),
+        location: form.location.trim(),
+        compartment: form.compartment.trim(),
+        storageDate: form.storageDate || getTodayIso(),
+        notes: form.notes.trim(),
+        image: form.image || '',
+      });
 
-    const existing = loadItems(user?.email);
-    saveItems([newItem, ...existing], user?.email);
-    logActivity(user?.email, {
-      action: 'Added',
-      itemName: newItem.name,
-      location: newItem.location,
-      compartment: newItem.compartment,
-      category: newItem.category,
-    });
+      await logUserActivity(user?.uid, {
+        action: 'Added',
+        itemName: created.name,
+        location: created.location,
+        compartment: created.compartment,
+        category: created.category,
+      });
 
-    setSavedItemName(newItem.name);
-    setForm(createEmptyForm());
-    setImageUrlInput('');
+      setSavedItemName(created.name);
+      setForm(createEmptyForm());
+      setImageUrlInput('');
+    } catch (err) {
+      setError(getFriendlyFirestoreError(err, 'Could not save item to Cloud Firestore.'));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const previewItem = useMemo(
@@ -133,11 +146,8 @@ export default function AddItemPage({ user, onLogout }) {
   );
 
   return (
-    <div className="dashboard-page">
-      <AppNavbar user={user} onLogout={onLogout} />
-
-      <main className="dashboard-container">
-        <PageHeader
+    <AppLayout user={user} onLogout={onLogout}>
+      <PageHeader
           eyebrow="Inventory Entry"
           title="Add New Item"
           description="Save an item with its category, optional photo, and exact storage spot."
@@ -173,7 +183,7 @@ export default function AddItemPage({ user, onLogout }) {
                       aria-hidden="true"
                     />
                     <span>
-                      <strong>{savedItemName}</strong> saved successfully.
+                      <strong>{savedItemName}</strong> saved to Cloud Firestore.
                     </span>
                   </span>
                   <button
@@ -207,6 +217,7 @@ export default function AddItemPage({ user, onLogout }) {
                       placeholder="e.g., Spare Car Keys, Passport"
                       value={form.name}
                       onChange={handleChange('name')}
+                      disabled={isSaving}
                       autoFocus
                     />
                   </div>
@@ -220,6 +231,7 @@ export default function AddItemPage({ user, onLogout }) {
                       className="form-select"
                       value={form.category}
                       onChange={handleChange('category')}
+                      disabled={isSaving}
                     >
                       {ITEM_CATEGORIES.map((cat) => (
                         <option key={cat.id} value={cat.id}>
@@ -242,6 +254,7 @@ export default function AddItemPage({ user, onLogout }) {
                       placeholder="Color, brand, or brief note (optional)"
                       value={form.description}
                       onChange={handleChange('description')}
+                      disabled={isSaving}
                     />
                   </div>
 
@@ -255,6 +268,7 @@ export default function AddItemPage({ user, onLogout }) {
                       className="form-input"
                       value={form.storageDate}
                       onChange={handleChange('storageDate')}
+                      disabled={isSaving}
                     />
                   </div>
                 </div>
@@ -274,7 +288,7 @@ export default function AddItemPage({ user, onLogout }) {
                     <label
                       htmlFor="add-image-file"
                       className="btn btn-secondary btn-card-sm"
-                      style={{ cursor: 'pointer' }}
+                      style={{ cursor: isSaving ? 'not-allowed' : 'pointer' }}
                     >
                       <ImagePlus size={15} aria-hidden="true" />
                       <span>{form.image ? 'Change Photo' : 'Upload Photo'}</span>
@@ -285,6 +299,7 @@ export default function AddItemPage({ user, onLogout }) {
                       accept="image/*"
                       style={{ display: 'none' }}
                       onChange={handleFileUpload}
+                      disabled={isSaving}
                     />
 
                     <div className="image-url-row">
@@ -295,12 +310,14 @@ export default function AddItemPage({ user, onLogout }) {
                         placeholder="Or paste image URL..."
                         value={imageUrlInput}
                         onChange={(e) => setImageUrlInput(e.target.value)}
+                        disabled={isSaving}
                         aria-label="Paste image URL"
                       />
                       <button
                         type="button"
                         className="btn btn-secondary btn-card-sm"
                         onClick={handleApplyImageUrl}
+                        disabled={isSaving}
                       >
                         Use URL
                       </button>
@@ -314,6 +331,7 @@ export default function AddItemPage({ user, onLogout }) {
                           setForm((prev) => ({ ...prev, image: '' }));
                           setImageUrlInput('');
                         }}
+                        disabled={isSaving}
                       >
                         <Trash2 size={14} aria-hidden="true" />
                         <span>Remove</span>
@@ -357,6 +375,7 @@ export default function AddItemPage({ user, onLogout }) {
                       placeholder="e.g., Bedroom Wardrobe, Study Desk"
                       value={form.location}
                       onChange={handleChange('location')}
+                      disabled={isSaving}
                     />
                   </div>
 
@@ -371,6 +390,7 @@ export default function AddItemPage({ user, onLogout }) {
                       placeholder="e.g., Top shelf, Blue folder (optional)"
                       value={form.compartment}
                       onChange={handleChange('compartment')}
+                      disabled={isSaving}
                     />
                   </div>
                 </div>
@@ -385,14 +405,15 @@ export default function AddItemPage({ user, onLogout }) {
                     placeholder="Any extra reminder for later (optional)"
                     value={form.notes}
                     onChange={handleChange('notes')}
+                    disabled={isSaving}
                   />
                 </div>
               </div>
 
               <div className="form-actions-bar">
-                <button type="submit" className="btn btn-primary">
+                <button type="submit" className="btn btn-primary" disabled={isSaving}>
                   <Save size={16} aria-hidden="true" />
-                  <span>Save Item</span>
+                  <span>{isSaving ? 'Saving...' : 'Save Item'}</span>
                 </button>
                 <Link to="/" className="btn btn-secondary">
                   <ArrowLeft size={16} aria-hidden="true" />
@@ -425,7 +446,6 @@ export default function AddItemPage({ user, onLogout }) {
             </div>
           </aside>
         </div>
-      </main>
-    </div>
+    </AppLayout>
   );
 }

@@ -32,20 +32,22 @@
   --sky-500: #0ea5e9;
   --sky-600: #0284c7;
   --sky-700: #0369a1;
+  --brand-blue: #1d7afc;
+  --brand-blue-dark: #155ed4;
 
-  --bg-page: #f8fafc;
+  --bg-page: #f5f8fd;
   --bg-white: #ffffff;
   --bg-soft: #f8fafc;
   --bg-muted: #f1f5f9;
   --bg-sky-tint: var(--sky-50);
   --bg-sky-badge: var(--sky-100);
 
-  --sky-blue: var(--sky-600);
+  --sky-blue: var(--brand-blue);
   --sky-blue-bright: var(--sky-400);
   --sky-blue-deep: var(--sky-700);
-  --sky-blue-ring: rgba(14, 165, 233, 0.24);
+  --sky-blue-ring: rgba(29, 122, 252, 0.22);
 
-  --border-subtle: #e2e8f0;
+  --border-subtle: #e5ecf6;
   --border-strong: #cbd5e1;
   --border-sky: var(--sky-200);
 
@@ -63,21 +65,23 @@
   --warning-bg: #fffbeb;
   --warning-border: #fde68a;
 
-  --success-text: #047857;
+  --success-text: #15803d;
+  --success-solid: #16a34a;
   --success-bg: #ecfdf5;
   --success-border: #a7f3d0;
 
   /* Elevation Shadows */
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-card-hover: 0 10px 24px -6px rgba(15, 23, 42, 0.08),
-    0 4px 10px -4px rgba(2, 132, 199, 0.1);
-  --shadow-modal: 0 24px 48px -12px rgba(15, 23, 42, 0.18);
+  --shadow-card: 0 4px 16px -4px rgba(15, 23, 42, 0.05),
+    0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 12px 28px -8px rgba(29, 122, 252, 0.14),
+    0 4px 10px -4px rgba(15, 23, 42, 0.05);
+  --shadow-modal: 0 28px 60px -12px rgba(15, 23, 42, 0.24);
 
   /* Radii */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
   --radius-full: 9999px;
 
   /* Motion */
@@ -134,7 +138,7 @@ button {
 a:focus-visible,
 button:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--sky-500);
+  outline: 2px solid var(--brand-blue);
   outline-offset: 2px;
 }
 
@@ -161,18 +165,21 @@ button:focus-visible,
   cursor: not-allowed;
 }
 
+.btn-pill {
+  border-radius: var(--radius-full);
+}
+
 .btn-primary {
-  background-color: var(--sky-600);
+  background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
   color: #ffffff;
-  border: 1px solid var(--sky-600);
-  box-shadow: 0 1px 2px rgba(2, 132, 199, 0.22);
+  border: 1px solid #1d7afc;
+  box-shadow: 0 4px 12px rgba(29, 122, 252, 0.24);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--sky-700);
-  border-color: var(--sky-700);
-  box-shadow: 0 4px 12px rgba(3, 105, 161, 0.24);
-  transform: translateY(-0.5px);
+  background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+  box-shadow: 0 6px 16px rgba(29, 122, 252, 0.32);
+  transform: translateY(-1px);
 }
 
 .btn-primary:active:not(:disabled) {
@@ -256,7 +263,7 @@ button:focus-visible,
 }
 
 .required-star {
-  color: var(--sky-600);
+  color: var(--brand-blue);
 }
 
 .form-input,
@@ -295,7 +302,7 @@ button:focus-visible,
 .form-select:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: var(--sky-500);
+  border-color: var(--brand-blue);
   background-color: var(--bg-white);
   box-shadow: 0 0 0 3px var(--sky-blue-ring);
 }
@@ -341,7 +348,7 @@ button:focus-visible,
 }
 
 .link-btn:hover {
-  color: var(--sky-600);
+  color: var(--brand-blue);
   text-decoration: underline;
 }
 
@@ -385,11 +392,22 @@ button:focus-visible,
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
   }
 }
 

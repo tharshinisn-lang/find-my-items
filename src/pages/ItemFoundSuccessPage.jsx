@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -16,26 +16,64 @@ import {
 import ConfettiCanvas from '../components/ConfettiCanvas';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
 import { getCategoryMeta } from '../data/categories';
-import { deleteItemById, getItemById, logActivity } from '../utils/storage';
+import {
+  deleteUserItem,
+  getFriendlyFirestoreError,
+  getUserItemById,
+  logUserActivity,
+} from '../utils/firestoreService';
 
 /**
- * Item Found Success Page: Clean celebration view displaying item location,
- * optional details, Back to Home, Find Another Item, and confirmed Delete Item actions.
+ * Item Found Success Page: Displays dynamic item details fetched from Cloud Firestore
+ * (with route state instant fallback), Back to Home, Find Another Item, and Delete actions.
  */
 export default function ItemFoundSuccessPage({ user }) {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const [item, setItem] = useState(() => location.state?.item || null);
+  const [loading, setLoading] = useState(() => Boolean(id && !location.state?.item));
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  const item = useMemo(() => {
-    if (id) {
-      const stored = getItemById(id, user?.email);
-      if (stored) return stored;
+  useEffect(() => {
+    let active = true;
+    if (!id || !user?.uid) {
+      setLoading(false);
+      return undefined;
     }
-    if (location.state?.item) return location.state.item;
-    return null;
-  }, [location.state, id, user?.email]);
+
+    getUserItemById(user.uid, id)
+      .then((stored) => {
+        if (!active) return;
+        if (stored) {
+          setItem(stored);
+        } else if (!location.state?.item) {
+          setItem(null);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id, user?.uid, location.state]);
+
+  if (loading) {
+    return (
+      <main className="success-page">
+        <section className="success-card">
+          <h2>Loading Item Details...</h2>
+          <p className="success-subtext">
+            Retrieving your item details from Cloud Firestore.
+          </p>
+        </section>
+      </main>
+    );
+  }
 
   if (!item) {
     return (
@@ -62,17 +100,21 @@ export default function ItemFoundSuccessPage({ user }) {
   const category = getCategoryMeta(item.category);
   const CategoryIcon = category.icon;
 
-  const handleConfirmDelete = (targetId) => {
-    deleteItemById(targetId, user?.email);
-    logActivity(user?.email, {
-      action: 'Deleted',
-      itemName: item.name,
-      location: item.location,
-      compartment: item.compartment,
-      category: item.category,
-    });
-    setShowDeleteModal(false);
-    navigate('/my-items');
+  const handleConfirmDelete = async (targetId) => {
+    try {
+      await deleteUserItem(user?.uid, targetId);
+      await logUserActivity(user?.uid, {
+        action: 'Deleted',
+        itemName: item.name,
+        location: item.location,
+        compartment: item.compartment,
+        category: item.category,
+      });
+      setShowDeleteModal(false);
+      navigate('/my-items');
+    } catch (error) {
+      throw new Error(getFriendlyFirestoreError(error));
+    }
   };
 
   return (

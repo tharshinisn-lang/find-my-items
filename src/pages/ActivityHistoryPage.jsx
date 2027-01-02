@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   History,
@@ -8,12 +8,18 @@ import {
   CheckCircle2,
   MapPin,
   Tag,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
-import AppNavbar from '../components/AppNavbar';
+import AppLayout from '../components/AppLayout';
 import PageHeader from '../components/PageHeader';
 import EmptyState from '../components/EmptyState';
 import { getCategoryMeta } from '../data/categories';
-import { clearActivityHistory, loadActivityHistory } from '../utils/storage';
+import {
+  clearUserActivity,
+  getFriendlyFirestoreError,
+  subscribeToUserActivity,
+} from '../utils/firestoreService';
 
 const ACTION_META = {
   Added: {
@@ -64,13 +70,36 @@ function formatTimestamp(isoString) {
 }
 
 /**
- * Page 6 (Activity History): Modern vertical timeline view of added, edited, found,
- * and deleted item activities with action counts and safe clear confirmation.
+ * Page 6 (Activity History): Real-time Cloud Firestore timeline of added, edited,
+ * found, and deleted item activities scoped strictly to user.uid.
  */
 export default function ActivityHistoryPage({ user, onLogout }) {
-  const [history, setHistory] = useState(() => loadActivityHistory(user?.email));
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [dbError, setDbError] = useState('');
   const [filter, setFilter] = useState('All');
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    setDbError('');
+
+    const unsubscribe = subscribeToUserActivity(
+      user?.uid,
+      (entries) => {
+        setHistory(entries);
+        setLoading(false);
+        setDbError('');
+      },
+      (errMsg) => {
+        setDbError(errMsg);
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user?.uid]);
 
   const actionCounts = useMemo(() => {
     const counts = { All: history.length, Added: 0, Edited: 0, Found: 0, Deleted: 0 };
@@ -87,18 +116,23 @@ export default function ActivityHistoryPage({ user, onLogout }) {
     return history.filter((entry) => entry.action === filter);
   }, [history, filter]);
 
-  const handleConfirmClear = () => {
-    clearActivityHistory(user?.email);
-    setHistory([]);
-    setConfirmingClear(false);
+  const handleConfirmClear = async () => {
+    if (isClearing) return;
+    setIsClearing(true);
+    setDbError('');
+    try {
+      await clearUserActivity(user?.uid);
+      setConfirmingClear(false);
+    } catch (err) {
+      setDbError(getFriendlyFirestoreError(err, 'Could not clear activity history.'));
+    } finally {
+      setIsClearing(false);
+    }
   };
 
   return (
-    <div className="dashboard-page">
-      <AppNavbar user={user} onLogout={onLogout} />
-
-      <main className="dashboard-container">
-        <PageHeader
+    <AppLayout user={user} onLogout={onLogout}>
+      <PageHeader
           eyebrow="Audit Log"
           title="Activity History"
           description="Chronological timeline of items added, updated, marked as found, or deleted."
@@ -115,6 +149,7 @@ export default function ActivityHistoryPage({ user, onLogout }) {
                   type="button"
                   className="btn btn-secondary"
                   onClick={() => setConfirmingClear(false)}
+                  disabled={isClearing}
                 >
                   Cancel
                 </button>
@@ -122,9 +157,10 @@ export default function ActivityHistoryPage({ user, onLogout }) {
                   type="button"
                   className="btn btn-danger"
                   onClick={handleConfirmClear}
+                  disabled={isClearing}
                 >
                   <Trash2 size={15} aria-hidden="true" />
-                  <span>Confirm Clear</span>
+                  <span>{isClearing ? 'Clearing...' : 'Confirm Clear'}</span>
                 </button>
               </>
             ) : (
@@ -139,6 +175,13 @@ export default function ActivityHistoryPage({ user, onLogout }) {
             ))
           }
         />
+
+        {dbError && (
+          <div className="form-error" role="alert">
+            <AlertCircle size={17} style={{ flexShrink: 0 }} aria-hidden="true" />
+            <span>{dbError}</span>
+          </div>
+        )}
 
         {history.length > 0 && (
           <section className="search-toolbar-card" aria-label="Filter timeline">
@@ -159,7 +202,13 @@ export default function ActivityHistoryPage({ user, onLogout }) {
           </section>
         )}
 
-        {filteredHistory.length > 0 ? (
+        {loading ? (
+          <EmptyState
+            icon={Loader2}
+            title="Loading activity history..."
+            description="Fetching your recent item timeline from Cloud Firestore."
+          />
+        ) : filteredHistory.length > 0 ? (
           <section className="timeline-list" aria-label="Activity timeline">
             {filteredHistory.map((entry) => {
               const meta = ACTION_META[entry.action] || {
@@ -244,7 +293,6 @@ export default function ActivityHistoryPage({ user, onLogout }) {
             }
           />
         )}
-      </main>
-    </div>
+    </AppLayout>
   );
 }
